@@ -14,40 +14,73 @@ from assistant.infra.schemas import (
     Relation,
 )
 
-EXAMPLE = {
-    "entities": [{"type": "Part", "name": "P-1042"}, {"type": "Part", "name": "P-1042B"}],
-    "relations": [
-        {
-            "subject_type": "Part",
-            "subject": "P-1042",
-            "type": "REPLACED_BY",
-            "object_type": "Part",
-            "object": "P-1042B",
-        },
-        {
-            "subject_type": "Part",
-            "subject": "P-1042",
-            "type": "IS_A",
-            "object_type": "Component",
-            "object": "пусковое реле",
-        },
-    ],
+MEANINGS = {
+    "BELONGS_TO": "модель входит в линейку",
+    "HAS_PART": "в модели установлена деталь (номер P-...), например в списке «узел – деталь P-1010» руководства",
+    "IS_A": "деталь является узлом этого вида",
+    "INDICATES": "код ошибки указывает на отказ узла",
+    "FIXED_BY": "ошибка устраняется по регламенту",
+    "REPLACED_BY": "старая деталь снята с производства, новая указана после неё",
+    "SUPPLIED_BY": "деталь поставляет поставщик",
+    "FAILED": "только в отчёте о выезде: у модели зафиксирован отказ узла. В руководствах FAILED не бывает",
 }
+
+# (текст, [(тип начала, начало, связь, тип конца, конец)])
+EXAMPLES = [
+    (
+        "Деталь P-1042 (пусковое реле) снята с производства. Вместо неё устанавливается P-1042B. "
+        "Поставщик P-1042B – «ХолодКомплект».",
+        [
+            ("Part", "P-1042", "REPLACED_BY", "Part", "P-1042B"),
+            ("Part", "P-1042", "IS_A", "Component", "пусковое реле"),
+            ("Part", "P-1042B", "SUPPLIED_BY", "Supplier", "ХолодКомплект"),
+        ],
+    ),
+    (
+        "# Руководство: витрина AR-210. Витрина входит в линейку «Арктика». "
+        "- компрессор – деталь P-1010, поставщик «КомпрессорМаш». "
+        "E-11 – компрессор не запускается, отказ узла «компрессор»",
+        [
+            ("Model", "AR-210", "BELONGS_TO", "ProductLine", "Арктика"),
+            ("Model", "AR-210", "HAS_PART", "Part", "P-1010"),
+            ("Part", "P-1010", "IS_A", "Component", "компрессор"),
+            ("Part", "P-1010", "SUPPLIED_BY", "Supplier", "КомпрессорМаш"),
+            ("ErrorCode", "E-11", "INDICATES", "Component", "компрессор"),
+        ],
+    ),
+    (
+        "# Отчёт о выезде. Оборудование: витрина AR 320. На панели горел код Е-17. "
+        "Диагностика показала отказ узла: пусковое реле.",
+        [("Model", "AR-320", "FAILED", "Component", "пусковое реле")],
+    ),
+]
+
+
+def _example(text: str, relations: list[tuple]) -> str:
+    items = [{"subject_type": a, "subject": b, "type": c, "object_type": d, "object": e} for a, b, c, d, e in relations]
+    entities = {(a, b) for a, b, _, _, _ in relations} | {(d, e) for _, _, _, d, e in relations}
+    answer = {"entities": [{"type": t, "name": n} for t, n in sorted(entities)], "relations": items}
+    return f"Текст: «{text}»\nОтвет: {json.dumps(answer, ensure_ascii=False)}"
 
 
 def _prompt(vocab: dict[str, list[str]]) -> str:
-    directions = "\n".join(f"- {name}: {start} -> {end}" for name, (start, end) in RELATION_SIGNATURES.items())
+    meanings = "\n".join(
+        f"- {name}: {start} -> {end} – {MEANINGS[name]}" for name, (start, end) in RELATION_SIGNATURES.items()
+    )
     words = "\n".join(f"- {kind}: {', '.join(names)}" for kind, names in vocab.items())
+    examples = "\n\n".join(_example(text, relations) for text, relations in EXAMPLES)
     return (
         "Извлеки из текста сущности и связи графа знаний. Верни только JSON.\n"
         "Связи (от кого -> к кому, направление важно):\n"
-        f"{directions}\n"
+        f"{meanings}\n"
         "Названия линеек, узлов и поставщиков бери только из словаря, узлы пиши в именительном падеже:\n"
         f"{words}\n"
-        "Коды пиши как AR-210, P-1042B, E-17, SP-104. Извлекай только то, что прямо сказано в тексте. "
-        "Если в тексте нет ни одной такой связи, верни пустые списки.\n"
-        "Пример. Текст: «Деталь P-1042 (пусковое реле) снята с производства. Вместо неё устанавливается P-1042B.» "
-        f"Ответ: {json.dumps(EXAMPLE, ensure_ascii=False)}"
+        "Коды пиши как AR-210, P-1042B, E-17, SP-104. Извлекай все связи, которые прямо сказаны в тексте, "
+        "для каждой детали и каждого кода. Не добавляй связь, если её концы не названы в этом тексте. "
+        "В руководстве для каждой строки «узел – деталь P-xxxx, поставщик «S»» запиши три связи: "
+        "модель HAS_PART деталь, деталь IS_A узел, деталь SUPPLIED_BY поставщик. "
+        "Если в тексте нет ни одной такой связи, верни пустые списки.\n\n"
+        f"{examples}"
     )
 
 
