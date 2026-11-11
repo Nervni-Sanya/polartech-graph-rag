@@ -3,7 +3,7 @@
 import json
 
 from assistant.infra.config import vocabulary
-from assistant.infra.grounding import CODE_TYPES, canonical_name, find_codes
+from assistant.infra.grounding import CODE_TYPES, canonical_name, code_type, find_codes
 from assistant.infra.llm import LLMClient
 from assistant.infra.schemas import (
     EXTRACTION_SCHEMA,
@@ -156,5 +156,12 @@ def extract_chunk(chunk: Chunk, llm: LLMClient) -> ExtractionResult:
             entities.update({start.node_id: start, end.node_id: end})
         else:
             result.dropped += 1
+    models = [code for code in in_text if code_type(code) == "Model"]
+    if chunk.doc_id.startswith("manual_") and len(models) == 1:
+        model = Entity("Model", models[0])
+        parts = {r.subject for r in result.relations if r.type == "IS_A" and r.subject.type == "Part"}
+        for part in sorted(parts, key=lambda p: p.name):
+            result.relations.append(Relation(model, "HAS_PART", part))
+            entities.update({model.node_id: model, part.node_id: part})
     result.entities = list(entities.values())
     return result
