@@ -30,7 +30,7 @@
     "source_recall": 1.0,
     "rejected_calls_rate": 0.0,
     "llm_calls_per_question": 0.875,
-    "tokens_per_question": 741.417
+    "tokens_per_question": 741.542
   },
   "rows": [
     {
@@ -250,7 +250,7 @@
       "id": "dev-08",
       "type": "multihop",
       "question": "Кто сейчас поставляет деталь узла «реле давления» для модели GS-520?",
-      "answer": "E-30 -INDICATES-> реле давления. P-3126 -REPLACED_BY-> P-3126B. Поставщик детали P-3126B не указан. В базе знаний не найдено.",
+      "answer": "E-30 -INDICATES-> реле давления. P-3126 -REPLACED_BY-> P-3126B. P-3126B -SUPPLIED_BY-> поставщик (не указан). В базе знаний не найдено.",
       "correct": false,
       "refused": false,
       "fabricated": [
@@ -279,7 +279,7 @@
       "steps": [],
       "rejected_steps": 0,
       "llm_calls": 1,
-      "tokens": 930
+      "tokens": 933
     },
     {
       "id": "dev-09",

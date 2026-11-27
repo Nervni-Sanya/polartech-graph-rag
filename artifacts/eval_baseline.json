@@ -321,8 +321,8 @@
       "sources": [
         "manual_BZ-110.md",
         "manual_AR-310.md",
-        "manual_GS-410.md",
-        "manual_BZ-120.md"
+        "manual_BZ-120.md",
+        "manual_GS-410.md"
       ],
       "source_recall": null,
       "steps": [],
